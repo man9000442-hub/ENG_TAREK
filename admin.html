@@ -1,0 +1,1340 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>لوحة الإدارة - م. طارق عبدالتواب</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/icon?family=Material+Icons+Round"
+      rel="stylesheet"
+    />
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+      :root {
+        --bg-light: #f4f7f6;
+        --surface-light: #ffffff;
+        --accent-navy: #1e293b;
+        --accent-gold: #d97706;
+        --text-primary: #0f172a;
+        --text-secondary: #64748b;
+        --border-color: #e2e8f0;
+        --font-main: "Cairo", sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+        outline: none;
+      }
+
+      body {
+        font-family: var(--font-main);
+        margin: 0;
+        background: var(--bg-light);
+        color: var(--text-primary);
+        display: flex;
+        height: 100vh;
+        overflow: hidden;
+        -webkit-tap-highlight-color: transparent;
+      }
+      /* --- شاشة التحميل (Splash Screen) --- */
+
+      #splash-screen {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background: var(--accent-navy);
+        color: white;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 99999;
+        transition: opacity 0.6s ease;
+      }
+
+      .splash-title {
+        color: var(--accent-gold);
+        font-size: 2.5em;
+        margin: 0 0 10px 0;
+      }
+
+      .splash-subtitle {
+        color: #cbd5e1;
+        font-size: 1.2em;
+        margin: 0 0 30px 0;
+      }
+
+      .loading-bar-container {
+        width: 250px;
+        height: 4px;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 4px;
+        overflow: hidden;
+      }
+
+      .loading-bar {
+        height: 100%;
+        width: 0;
+        background: var(--accent-gold);
+        animation: loadBar 2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+      }
+
+      @keyframes loadBar {
+        0% {
+          width: 0%;
+        }
+        50% {
+          width: 70%;
+        }
+        100% {
+          width: 100%;
+        }
+      }
+      /* القائمة الجانبية */
+
+      .sidebar {
+        width: 260px;
+        background: var(--accent-navy);
+        color: white;
+        padding: 30px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+        box-shadow: 4px 0 15px rgba(0, 0, 0, 0.05);
+        z-index: 10;
+      }
+
+      .sidebar h2 {
+        color: var(--accent-gold);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        padding-bottom: 15px;
+        margin-top: 0;
+        text-align: center;
+        font-size: 1.4em;
+      }
+
+      .sidebar button {
+        background: transparent;
+        color: #cbd5e1;
+        border: none;
+        text-align: right;
+        padding: 12px 15px;
+        font-size: 1.1em;
+        font-family: inherit;
+        cursor: pointer;
+        border-radius: 8px;
+        transition: 0.3s;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 600;
+      }
+
+      .sidebar button:hover,
+      .sidebar button.active {
+        background: rgba(255, 255, 255, 0.1);
+        color: var(--accent-gold);
+      }
+
+      .logout-btn {
+        margin-top: auto;
+        color: #ef4444 !important;
+      }
+
+      .main-content {
+        flex: 1;
+        padding: 30px;
+        overflow-y: auto;
+        scroll-behavior: smooth;
+      }
+
+      .section {
+        display: none;
+        animation: fadeIn 0.4s ease;
+      }
+
+      .section.active {
+        display: block;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      #auth-section {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+        width: 100vw;
+        background: var(--accent-navy);
+        position: fixed;
+        top: 0;
+        right: 0;
+        z-index: 2000;
+      }
+
+      .login-box {
+        background: white;
+        padding: 40px;
+        border-radius: 16px;
+        width: 90%;
+        max-width: 380px;
+        text-align: center;
+      }
+
+      input,
+      select {
+        width: 100%;
+        padding: 14px 15px;
+        margin-bottom: 15px;
+        border: 1.5px solid var(--border-color);
+        border-radius: 10px;
+        font-family: inherit;
+        font-size: 1em;
+        background: #f8fafc;
+        transition: 0.3s;
+      }
+
+      input:focus {
+        border-color: var(--accent-gold);
+        background: white;
+      }
+
+      .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 15px;
+      }
+
+      .card {
+        background: white;
+        padding: 25px;
+        border-radius: 12px;
+        border: 1px solid var(--border-color);
+        margin-bottom: 20px;
+      }
+
+      .btn-primary {
+        background: var(--accent-gold);
+        color: white;
+        border: none;
+        padding: 12px 25px;
+        font-size: 1.1em;
+        border-radius: 10px;
+        cursor: pointer;
+        font-family: inherit;
+        font-weight: bold;
+        width: 100%;
+        transition: 0.3s;
+      }
+
+      .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 15px rgba(217, 119, 6, 0.3);
+      }
+
+      .btn-secondary {
+        background: var(--accent-navy);
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        font-size: 1em;
+        border-radius: 8px;
+        cursor: pointer;
+        font-family: inherit;
+        font-weight: bold;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        justify-content: center;
+      }
+
+      .btn-danger {
+        background: #fee2e2;
+        color: #ef4444;
+        border: none;
+        padding: 8px 12px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: bold;
+      }
+
+      .table-responsive {
+        width: 100%;
+        overflow-x: auto;
+        background: white;
+        border-radius: 12px;
+        border: 1px solid var(--border-color);
+        margin-bottom: 15px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      #invoice-items-table {
+        min-width: 600px;
+      }
+
+      th,
+      td {
+        padding: 15px;
+        text-align: right;
+        border-bottom: 1px solid var(--border-color);
+      }
+
+      th {
+        background: #f8fafc;
+        color: var(--text-secondary);
+        font-weight: 700;
+        font-size: 0.95em;
+      }
+      /* الشاشة العادية للفاتورة */
+
+      .invoice-paper {
+        background: #ffffff;
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 40px;
+        border-top: 10px solid var(--accent-navy);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        border-radius: 0 0 8px 8px;
+        color: #000;
+      }
+
+      .invoice-header-print {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 2px solid var(--border-color);
+        padding-bottom: 20px;
+        margin-bottom: 20px;
+      }
+
+      .invoice-header-print h1 {
+        margin: 0;
+        color: var(--accent-navy);
+        font-size: 2em;
+      }
+
+      .invoice-header-print p {
+        margin: 5px 0 0 0;
+        color: var(--text-secondary);
+        font-size: 1.1em;
+      }
+
+      .invoice-meta {
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        margin-bottom: 30px;
+        background: #f8fafc;
+        padding: 15px;
+        border-radius: 8px;
+        border: 1px solid var(--border-color);
+      }
+
+      .invoice-meta div {
+        flex: 1;
+      }
+
+      .print-table th {
+        background: var(--accent-navy) !important;
+        color: white !important;
+      }
+
+      .print-total {
+        text-align: left;
+        margin-top: 20px;
+        padding-top: 20px;
+        border-top: 2px solid var(--border-color);
+      }
+
+      .print-total h2 {
+        color: var(--accent-gold);
+        margin: 0;
+      }
+      /* الموبايل */
+
+      .bottom-nav {
+        display: none;
+      }
+
+      @media (max-width: 768px) {
+        body {
+          flex-direction: column;
+          overflow: auto;
+          background: #f8fafc;
+        }
+        .sidebar {
+          display: none;
+        }
+        .main-content {
+          padding: 15px 10px 100px 10px;
+        }
+        .card {
+          padding: 15px;
+        }
+        .bottom-nav {
+          display: flex;
+          position: fixed;
+          bottom: 15px;
+          left: 50%;
+          transform: translateX(-50%);
+          background: var(--accent-navy);
+          padding: 10px 20px;
+          border-radius: 50px;
+          z-index: 1000;
+          width: 92%;
+          max-width: 400px;
+          justify-content: space-between;
+          box-shadow: 0 10px 25px rgba(30, 41, 59, 0.5);
+        }
+        .bottom-nav button {
+          background: none;
+          border: none;
+          color: #94a3b8;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 4px;
+          font-size: 0.75em;
+          cursor: pointer;
+        }
+        .bottom-nav button.active {
+          color: var(--accent-gold);
+        }
+        .hide-on-mobile {
+          display: none !important;
+        }
+        th,
+        td {
+          padding: 10px 5px;
+          font-size: 0.85em;
+        }
+        .btn-secondary {
+          padding: 6px 10px;
+          font-size: 0.9em;
+        }
+        .invoice-paper {
+          padding: 15px;
+        }
+        .invoice-header-print {
+          flex-direction: column;
+          text-align: center;
+          gap: 15px;
+        }
+        .invoice-header-print div {
+          text-align: center !important;
+        }
+        .invoice-meta {
+          flex-direction: column;
+          gap: 15px;
+        }
+        .print-table th,
+        .print-table td {
+          padding: 8px 4px !important;
+          font-size: 0.8em;
+          word-break: break-word;
+        }
+        .splash-title {
+          font-size: 1.8em;
+        }
+      }
+      /* الطباعة PDF */
+
+      @media print {
+        body * {
+          visibility: hidden;
+        }
+        #printable-area,
+        #printable-area * {
+          visibility: visible;
+        }
+        #printable-area {
+          position: absolute;
+          left: 0;
+          top: 0;
+          width: 100%;
+          margin: 0;
+          padding: 20px;
+          box-shadow: none;
+          border: none;
+          border-top: 10px solid var(--accent-navy);
+        }
+        #action-buttons-container {
+          display: none !important;
+        }
+        * {
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        @page {
+          size: A4 portrait;
+          margin: 1cm;
+        }
+        .invoice-header-print {
+          display: flex !important;
+          flex-direction: row !important;
+          justify-content: space-between !important;
+          text-align: right !important;
+        }
+        .invoice-header-print > div {
+          text-align: right !important;
+        }
+        .invoice-header-print > div:last-child {
+          text-align: left !important;
+        }
+        .invoice-meta {
+          display: flex !important;
+          flex-direction: row !important;
+          gap: 20px !important;
+          background: #f8fafc !important;
+          border: 1px solid var(--border-color) !important;
+        }
+      }
+
+      #app-container {
+        display: none;
+        width: 100%;
+        height: 100%;
+      }
+      /* قسم الرسم البياني */
+
+      .chart-container {
+        position: relative;
+        height: 300px;
+        width: 100%;
+        margin-top: 20px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="splash-screen">
+      <h1 class="splash-title">م. طارق عبدالتواب</h1>
+      <p class="splash-subtitle">لصيانة النقل الثقيل والمعدات</p>
+      <div class="loading-bar-container">
+        <div class="loading-bar"></div>
+      </div>
+    </div>
+
+    <div id="auth-section" style="display: none">
+      <div class="login-box">
+        <h2 style="color: var(--accent-navy)">تسجيل الدخول</h2>
+        <input type="email" id="email" placeholder="البريد الإلكتروني" />
+        <input type="password" id="password" placeholder="كلمة المرور" />
+        <button class="btn-primary" onclick="login()">دخول</button>
+        <p
+          id="login-error"
+          style="
+            color: #ef4444;
+            display: none;
+            margin-top: 15px;
+            font-weight: bold;
+          "
+        ></p>
+      </div>
+    </div>
+
+    <div id="app-container">
+      <div class="sidebar">
+        <h2>م. طارق عبدالتواب</h2>
+        <button
+          data-target="dashboard"
+          onclick="showSection('dashboard')"
+          class="active"
+        >
+          <span class="material-icons-round">analytics</span> الإحصائيات
+        </button>
+        <button
+          data-target="create"
+          onclick="
+            showSection('create');
+            addRow();
+          "
+        >
+          <span class="material-icons-round">receipt_long</span> إصدار فاتورة
+        </button>
+        <button data-target="history" onclick="showSection('history')">
+          <span class="material-icons-round">history</span> سجل الفواتير
+        </button>
+        <button class="logout-btn" onclick="logout()">
+          <span class="material-icons-round">logout</span> خروج
+        </button>
+      </div>
+
+      <nav class="bottom-nav">
+        <button
+          data-target="dashboard"
+          onclick="showSection('dashboard')"
+          class="active"
+        >
+          <span class="material-icons-round">analytics</span
+          ><span>الإحصائيات</span>
+        </button>
+        <button
+          data-target="create"
+          onclick="
+            showSection('create');
+            addRow();
+          "
+        >
+          <span class="material-icons-round">add_circle</span
+          ><span>فاتورة</span>
+        </button>
+        <button data-target="history" onclick="showSection('history')">
+          <span class="material-icons-round">history</span><span>السجل</span>
+        </button>
+        <button onclick="logout()">
+          <span class="material-icons-round">logout</span><span>خروج</span>
+        </button>
+      </nav>
+
+      <div class="main-content">
+        <div id="dashboard" class="section active">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              flex-wrap: wrap;
+              margin-bottom: 20px;
+              gap: 15px;
+            "
+          >
+            <h2 style="color: var(--accent-navy); margin: 0">
+              الإحصائيات والرسوم
+            </h2>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap">
+              <input
+                type="date"
+                id="stat-date-from"
+                style="margin: 0; padding: 8px; width: auto"
+                placeholder="من تاريخ"
+              />
+              <input
+                type="date"
+                id="stat-date-to"
+                style="margin: 0; padding: 8px; width: auto"
+                placeholder="إلى تاريخ"
+              />
+              <button
+                class="btn-primary"
+                style="width: auto; padding: 8px 20px"
+                onclick="loadStats()"
+              >
+                تصفية
+              </button>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div
+              class="card"
+              style="
+                border-right: 4px solid var(--accent-navy);
+                margin-bottom: 0;
+              "
+            >
+              <h3 style="margin: 0 0 10px 0; color: var(--text-secondary)">
+                إجمالي عدد الفواتير
+              </h3>
+              <div
+                id="total-invoices-count"
+                style="
+                  font-size: 2.5em;
+                  color: var(--accent-navy);
+                  font-weight: bold;
+                "
+              >
+                0
+              </div>
+            </div>
+            <div
+              class="card"
+              style="
+                border-right: 4px solid var(--accent-gold);
+                margin-bottom: 0;
+              "
+            >
+              <h3 style="margin: 0 0 10px 0; color: var(--text-secondary)">
+                إجمالي الإيرادات المسجلة
+              </h3>
+              <div
+                id="total-revenue"
+                style="
+                  font-size: 2.5em;
+                  color: var(--accent-gold);
+                  font-weight: bold;
+                "
+              >
+                0 ج.م
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top: 20px">
+            <h3 style="margin: 0 0 15px 0; color: var(--accent-navy)">
+              منحنى الإيرادات
+            </h3>
+            <div class="chart-container">
+              <canvas id="revenueChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div id="create" class="section">
+          <h2 style="color: var(--accent-navy); margin-top: 0">
+            <span
+              class="material-icons-round"
+              style="vertical-align: middle; color: var(--accent-gold)"
+              >receipt_long</span
+            >
+            فاتورة جديدة
+          </h2>
+
+          <div class="card">
+            <h3
+              style="color: var(--accent-navy); margin-top: 0; font-size: 1.1em"
+            >
+              بيانات العميل
+            </h3>
+            <div class="form-grid">
+              <input
+                type="text"
+                id="client_name"
+                placeholder="اسم العميل / المقاول"
+              />
+              <input type="text" id="phone" placeholder="رقم التواصل" />
+              <input
+                type="text"
+                id="vehicle_type"
+                placeholder="نوع المعدة (مثال: CAT 320)"
+              />
+              <input type="text" id="plate_number" placeholder="رقم اللوحة" />
+              <input
+                type="text"
+                id="chassis_number"
+                placeholder="رقم الشاسيه"
+              />
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-responsive">
+              <table id="invoice-items-table">
+                <thead>
+                  <tr>
+                    <th style="width: 40%">وصف البند</th>
+                    <th>الكمية</th>
+                    <th>السعر</th>
+                    <th>الإجمالي</th>
+                    <th>حذف</th>
+                  </tr>
+                </thead>
+                <tbody id="items-body"></tbody>
+              </table>
+            </div>
+
+            <div
+              style="
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-bottom: 20px;
+                flex-wrap: wrap;
+                gap: 10px;
+              "
+            >
+              <button
+                class="btn-secondary"
+                style="width: auto"
+                onclick="addRow()"
+              >
+                <span class="material-icons-round">add</span> إضافة بند
+              </button>
+              <h3
+                style="
+                  margin: 0;
+                  background: #fffbeb;
+                  padding: 10px 20px;
+                  border-radius: 8px;
+                  border: 1px solid var(--accent-gold);
+                  font-size: 1em;
+                "
+              >
+                الإجمالي:
+                <span id="grand-total" style="color: var(--accent-gold)"
+                  >0</span
+                >
+                ج.م
+              </h3>
+            </div>
+
+            <button
+              class="btn-primary"
+              onclick="saveFullInvoice()"
+              id="saveBtn"
+            >
+              حفظ وإصدار الفاتورة
+            </button>
+          </div>
+        </div>
+
+        <div id="history" class="section">
+          <h2 style="color: var(--accent-navy); margin-top: 0">سجل الفواتير</h2>
+          <div class="card" style="display: flex; gap: 10px">
+            <input type="date" id="filter-date" style="margin-bottom: 0" />
+            <button
+              class="btn-primary"
+              style="width: auto"
+              onclick="loadInvoices()"
+            >
+              بحث
+            </button>
+          </div>
+
+          <div class="table-responsive">
+            <table style="min-width: 100%">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>التاريخ</th>
+                  <th>العميل</th>
+                  <th class="hide-on-mobile">المعدة</th>
+                  <th class="hide-on-mobile">الإجمالي</th>
+                  <th style="text-align: center">إجراء</th>
+                </tr>
+              </thead>
+              <tbody id="invoices-list"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="invoice-preview" class="section">
+          <div
+            id="action-buttons-container"
+            style="
+              display: flex;
+              gap: 10px;
+              margin-bottom: 20px;
+              flex-wrap: wrap;
+            "
+          >
+            <button
+              class="btn-secondary"
+              style="flex: 1"
+              onclick="showSection('history')"
+            >
+              <span class="material-icons-round">arrow_forward</span> عودة
+            </button>
+            <button
+              class="btn-primary"
+              style="
+                flex: 2;
+                background: #10b981;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 5px;
+              "
+              onclick="window.print()"
+            >
+              <span class="material-icons-round">print</span> طباعة / حفظ PDF
+            </button>
+          </div>
+
+          <div class="invoice-paper" id="printable-area" dir="rtl">
+            <div class="invoice-header-print">
+              <div>
+                <h1>م. طارق عبدالتواب</h1>
+                <p>صيانة النقل الثقيل والمعدات</p>
+              </div>
+              <div>
+                <h2 style="margin: 0; color: var(--accent-gold)">
+                  فاتورة صيانة
+                </h2>
+                <p style="color: var(--text-secondary); margin: 5px 0">
+                  رقم الفاتورة:
+                  <strong id="prev-inv-id" style="color: var(--accent-navy)"
+                    >---</strong
+                  >
+                </p>
+                <p style="color: var(--text-secondary); margin: 5px 0">
+                  التاريخ:
+                  <strong id="prev-date" style="color: var(--accent-navy)"
+                    >---</strong
+                  >
+                </p>
+              </div>
+            </div>
+
+            <div class="invoice-meta">
+              <div>
+                <p style="color: var(--accent-navy); margin: 0 0 5px 0">
+                  <strong>بيانات العميل:</strong>
+                </p>
+                <p style="margin: 2px 0">
+                  الاسم: <span id="prev-client">---</span>
+                </p>
+                <p style="margin: 2px 0">
+                  الهاتف: <span id="prev-phone">---</span>
+                </p>
+              </div>
+              <div>
+                <p style="color: var(--accent-navy); margin: 0 0 5px 0">
+                  <strong>بيانات المعدة:</strong>
+                </p>
+                <p style="margin: 2px 0">
+                  النوع: <span id="prev-vehicle">---</span>
+                </p>
+                <p style="margin: 2px 0">
+                  رقم الشاسيه: <span id="prev-chassis">---</span>
+                </p>
+                <p style="margin: 2px 0">
+                  رقم اللوحة: <span id="prev-plate">---</span>
+                </p>
+              </div>
+            </div>
+
+            <table
+              style="
+                width: 100%;
+                border-collapse: collapse;
+                margin-bottom: 20px;
+              "
+              class="print-table"
+            >
+              <thead>
+                <tr>
+                  <th
+                    style="
+                      padding: 10px;
+                      border: 1px solid #ddd;
+                      text-align: right;
+                    "
+                  >
+                    البيان
+                  </th>
+                  <th
+                    style="
+                      padding: 10px;
+                      border: 1px solid #ddd;
+                      text-align: center;
+                    "
+                  >
+                    الكمية
+                  </th>
+                  <th
+                    style="
+                      padding: 10px;
+                      border: 1px solid #ddd;
+                      text-align: center;
+                    "
+                  >
+                    السعر
+                  </th>
+                  <th
+                    style="
+                      padding: 10px;
+                      border: 1px solid #ddd;
+                      text-align: center;
+                    "
+                  >
+                    الإجمالي
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="prev-items-body"></tbody>
+            </table>
+
+            <div class="print-total" style="text-align: left">
+              <h3 style="margin: 0; color: var(--text-secondary)">
+                الإجمالي النهائي
+              </h3>
+              <h2 id="prev-total" style="padding-left: 10px">0 ج.م</h2>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const SUPABASE_URL = "https://eqbbdnsglcyivggmtkoe.supabase.co";
+      const SUPABASE_KEY =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVxYmJkbnNnbGN5aXZnZ210a29lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc5ODc3NTMsImV4cCI6MjA5MzU2Mzc1M30.dThJWpMWOs6weXKwm7rUleIzqAfuK_Q5oRW27Gr4nKw"; // حط مفتاحك هنا
+      const supabaseClient = window.supabase.createClient(
+        SUPABASE_URL,
+        SUPABASE_KEY,
+      );
+
+      let revenueChartInstance = null; // متغير للتحكم في الرسم البياني
+
+      // --- منطق شاشة التحميل (Splash Screen) ---
+      window.addEventListener("load", () => {
+        // الشاشة بتفضل ظاهرة ثانيتين عشان الخط الذهبي يكمل تحميل
+        setTimeout(() => {
+          const splash = document.getElementById("splash-screen");
+          splash.style.opacity = "0"; // إخفاء تدريجي
+
+          setTimeout(() => {
+            splash.style.display = "none"; // مسحها من الصفحة
+            checkAuth(); // بعدين نشيك على تسجيل الدخول
+          }, 600);
+        }, 2000);
+      });
+
+      function showSection(sectionId) {
+        document
+          .querySelectorAll(".section")
+          .forEach((sec) => sec.classList.remove("active"));
+        document
+          .querySelectorAll("[data-target]")
+          .forEach((btn) => btn.classList.remove("active"));
+        document.getElementById(sectionId).classList.add("active");
+
+        const targetBtns = document.querySelectorAll(
+          `[data-target="${sectionId}"]`,
+        );
+        targetBtns.forEach((btn) => btn.classList.add("active"));
+
+        if (sectionId === "history") loadInvoices();
+        if (sectionId === "dashboard") loadStats();
+      }
+
+      async function login() {
+        const email = document.getElementById("email").value;
+        const password = document.getElementById("password").value;
+        const { error } = await supabaseClient.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (error) {
+          document.getElementById("login-error").innerText =
+            "بيانات الدخول غير صحيحة";
+          document.getElementById("login-error").style.display = "block";
+        } else {
+          document.getElementById("auth-section").style.display = "none";
+          document.getElementById("app-container").style.display = "flex";
+          loadStats();
+        }
+      }
+
+      async function logout() {
+        await supabaseClient.auth.signOut();
+        document.getElementById("auth-section").style.display = "flex";
+        document.getElementById("app-container").style.display = "none";
+      }
+
+      async function checkAuth() {
+        const {
+          data: { session },
+        } = await supabaseClient.auth.getSession();
+        if (session) {
+          document.getElementById("auth-section").style.display = "none";
+          document.getElementById("app-container").style.display = "flex";
+          loadStats();
+        } else {
+          document.getElementById("auth-section").style.display = "flex";
+          document.getElementById("app-container").style.display = "none";
+        }
+      }
+
+      function addRow() {
+        const tbody = document.getElementById("items-body");
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+                <td><input type="text" class="item-desc" placeholder="وصف البند" style="margin:0; padding:10px;"></td>
+                <td><input type="number" class="item-qty" value="1" min="1" oninput="calculateTotals()" style="margin:0; padding:10px;"></td>
+                <td><input type="number" class="item-price" value="0" min="0" oninput="calculateTotals()" style="margin:0; padding:10px;"></td>
+                <td class="row-total" style="font-weight: bold;">0</td>
+                <td><button class="btn-danger" onclick="this.closest('tr').remove(); calculateTotals();"><span class="material-icons-round" style="font-size: 18px;">delete</span></button></td>
+            `;
+        tbody.appendChild(tr);
+      }
+
+      function calculateTotals() {
+        let grandTotal = 0;
+        document.querySelectorAll("#items-body tr").forEach((row) => {
+          const qty = parseFloat(row.querySelector(".item-qty").value) || 0;
+          const price = parseFloat(row.querySelector(".item-price").value) || 0;
+          row.querySelector(".row-total").innerText = qty * price;
+          grandTotal += qty * price;
+        });
+        document.getElementById("grand-total").innerText = grandTotal;
+      }
+
+      async function saveFullInvoice() {
+        const client_name = document.getElementById("client_name").value;
+        if (!client_name) return alert("يرجى إدخال اسم العميل");
+
+        const saveBtn = document.getElementById("saveBtn");
+        saveBtn.innerText = "جاري الحفظ...";
+        saveBtn.disabled = true;
+
+        const invoiceData = {
+          client_name,
+          phone: document.getElementById("phone").value,
+          vehicle_type: document.getElementById("vehicle_type").value,
+          plate_number: document.getElementById("plate_number").value,
+          chassis_number: document.getElementById("chassis_number").value,
+          total_amount: parseFloat(
+            document.getElementById("grand-total").innerText,
+          ),
+        };
+
+        const { data: invResult, error: invError } = await supabaseClient
+          .from("invoices")
+          .insert([invoiceData])
+          .select();
+        if (invError) {
+          saveBtn.innerText = "حفظ وإصدار الفاتورة";
+          saveBtn.disabled = false;
+          return alert("خطأ في الحفظ");
+        }
+
+        const invoiceId = invResult[0].id;
+        const items = [];
+        document.querySelectorAll("#items-body tr").forEach((row) => {
+          const desc = row.querySelector(".item-desc").value;
+          const qty = parseFloat(row.querySelector(".item-qty").value) || 0;
+          const price = parseFloat(row.querySelector(".item-price").value) || 0;
+          if (desc && qty > 0)
+            items.push({
+              invoice_id: invoiceId,
+              item_description: desc,
+              quantity: qty,
+              unit_price: price,
+              total_price: qty * price,
+            });
+        });
+
+        if (items.length > 0)
+          await supabaseClient.from("invoice_items").insert(items);
+
+        document
+          .querySelectorAll("#create input")
+          .forEach((inp) => (inp.value = ""));
+        document.getElementById("items-body").innerHTML = "";
+        document.getElementById("grand-total").innerText = "0";
+        addRow();
+
+        saveBtn.innerText = "حفظ وإصدار الفاتورة";
+        saveBtn.disabled = false;
+        openInvoicePreview(invoiceId);
+      }
+
+      async function loadInvoices() {
+        const filterDate = document.getElementById("filter-date").value;
+        let query = supabaseClient
+          .from("invoices")
+          .select("*")
+          .order("created_at", {
+            ascending: false,
+          });
+        if (filterDate)
+          query = query
+            .gte("created_at", new Date(filterDate).toISOString())
+            .lte(
+              "created_at",
+              new Date(filterDate + "T23:59:59").toISOString(),
+            );
+
+        const { data } = await query;
+        const tbody = document.getElementById("invoices-list");
+        tbody.innerHTML = "";
+
+        data.forEach((inv) => {
+          const shortId = inv.id.substring(0, 4).toUpperCase();
+          tbody.innerHTML += `
+                    <tr>
+                        <td style="font-weight: bold; color: var(--accent-navy);">${shortId}</td>
+                        <td>${new Date(inv.created_at).toLocaleDateString("ar-EG", { month: "short", day: "numeric" })}</td>
+                        <td style="font-weight: 600;">${inv.client_name}</td>
+                        <td class="hide-on-mobile">${inv.vehicle_type || "-"}</td>
+                        <td class="hide-on-mobile" style="font-weight:bold;">${inv.total_amount} ج.م</td>
+                        <td style="text-align: center;">
+                            <button class="btn-secondary" onclick="openInvoicePreview('${inv.id}')" style="padding: 4px 8px; font-size: 0.85em; width: 100%;">عرض</button>
+                        </td>
+                    </tr>
+                `;
+        });
+      }
+
+      async function openInvoicePreview(id) {
+        const { data: inv } = await supabaseClient
+          .from("invoices")
+          .select("*")
+          .eq("id", id)
+          .single();
+        const { data: items } = await supabaseClient
+          .from("invoice_items")
+          .select("*")
+          .eq("invoice_id", id);
+
+        document.getElementById("prev-inv-id").innerText =
+          "INV-" + inv.id.substring(0, 6).toUpperCase();
+        document.getElementById("prev-date").innerText = new Date(
+          inv.created_at,
+        ).toLocaleDateString("ar-EG");
+        document.getElementById("prev-client").innerText = inv.client_name;
+        document.getElementById("prev-phone").innerText = inv.phone || "-";
+        document.getElementById("prev-vehicle").innerText =
+          inv.vehicle_type || "-";
+        document.getElementById("prev-chassis").innerText =
+          inv.chassis_number || "-";
+        document.getElementById("prev-plate").innerText =
+          inv.plate_number || "-";
+        document.getElementById("prev-total").innerText =
+          inv.total_amount + " ج.م";
+
+        const tbody = document.getElementById("prev-items-body");
+        tbody.innerHTML = "";
+        items.forEach((item) => {
+          tbody.innerHTML += `
+                    <tr>
+                        <td style="padding: 10px; border: 1px solid #ddd; text-align: right;">${item.item_description}</td>
+                        <td style="padding: 10px; border: 1px solid #ddd; text-align: center;">${item.quantity}</td>
+                        <td style="padding: 10px; border: 1px solid #ddd; text-align: center;">${item.unit_price}</td>
+                        <td style="padding: 10px; border: 1px solid #ddd; text-align: center; font-weight: bold;">${item.total_price}</td>
+                    </tr>
+                `;
+        });
+
+        showSection("invoice-preview");
+      }
+
+      // --- دالة الإحصائيات والرسم البياني ---
+      async function loadStats() {
+        // قراءة الفلتر من الدخل الجديد
+        const dateFrom = document.getElementById("stat-date-from").value;
+        const dateTo = document.getElementById("stat-date-to").value;
+
+        let query = supabaseClient
+          .from("invoices")
+          .select("created_at, total_amount")
+          .order("created_at", {
+            ascending: true,
+          });
+
+        if (dateFrom)
+          query = query.gte("created_at", new Date(dateFrom).toISOString());
+        if (dateTo)
+          query = query.lte(
+            "created_at",
+            new Date(dateTo + "T23:59:59").toISOString(),
+          );
+
+        const { data } = await query;
+        if (!data) return;
+
+        let totalRevenue = 0;
+        const revenueByDate = {}; // لتجميع الإيرادات باليوم
+
+        data.forEach((inv) => {
+          const amount = parseFloat(inv.total_amount || 0);
+          totalRevenue += amount;
+
+          // تحويل التاريخ لصيغة مقروءة للرسم البياني (مثال: 15 مايو)
+          const dateObj = new Date(inv.created_at);
+          const dateStr = dateObj.toLocaleDateString("ar-EG", {
+            month: "short",
+            day: "numeric",
+          });
+
+          revenueByDate[dateStr] = (revenueByDate[dateStr] || 0) + amount;
+        });
+
+        // تحديث الأرقام
+        document.getElementById("total-invoices-count").innerText = data.length;
+        document.getElementById("total-revenue").innerText =
+          totalRevenue.toLocaleString() + " ج.م";
+
+        // رسم الكيرف
+        drawChart(Object.keys(revenueByDate), Object.values(revenueByDate));
+      }
+
+      function drawChart(labels, dataValues) {
+        const ctx = document.getElementById("revenueChart").getContext("2d");
+
+        // لو في رسمة قديمة امسحها عشان مايحصلش لغبطة
+        if (revenueChartInstance) {
+          revenueChartInstance.destroy();
+        }
+
+        revenueChartInstance = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels: labels,
+            datasets: [
+              {
+                label: "الإيرادات اليومية (ج.م)",
+                data: dataValues,
+                borderColor: "#D97706", // اللون الذهبي
+                backgroundColor: "rgba(217, 119, 6, 0.1)",
+                borderWidth: 3,
+                pointBackgroundColor: "#1E293B",
+                pointRadius: 4,
+                fill: true,
+                tension: 0.3, // يخلي الخط فيه نعومة
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                labels: {
+                  font: {
+                    family: "'Cairo', sans-serif",
+                  },
+                },
+              },
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                ticks: {
+                  font: {
+                    family: "'Cairo', sans-serif",
+                  },
+                },
+              },
+              x: {
+                ticks: {
+                  font: {
+                    family: "'Cairo', sans-serif",
+                  },
+                },
+              },
+            },
+          },
+        });
+      }
+    </script>
+  </body>
+</html>
